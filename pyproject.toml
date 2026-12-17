@@ -1,0 +1,38 @@
+[project]
+name = "lead-capture-bot"
+version = "1.0.0"
+description = "Inbox-to-Sheet lead capture bot: FastAPI + OpenAI structured outputs + Google Sheets + Slack"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "pydantic[email]>=2.8",
+    "pydantic-settings>=2.4",
+    "openai>=1.92",
+    "gspread>=6.1,<7",
+    "google-auth>=2.30",
+    "requests>=2.32",
+    "httpx>=0.27",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "httpx>=0.27",
+    "ruff>=0.6",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]

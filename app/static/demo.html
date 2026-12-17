@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lead Capture Bot demo</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px; font: 15px/1.5 system-ui, sans-serif;
+         background: #f4f5f7; color: #16181d; }
+  main { max-width: 960px; margin: 0 auto; display: grid; gap: 16px;
+         grid-template-columns: 1fr 1fr; align-items: start; }
+  @media (max-width: 700px) { main { grid-template-columns: 1fr; } }
+  header { grid-column: 1 / -1; }
+  h1 { margin: 0; font-size: 22px; }
+  h2 { margin: 0 0 8px; font-size: 16px; }
+  p { margin: 4px 0; }
+  .card { background: #fff; border: 1px solid #dde0e6; border-radius: 10px; padding: 18px; }
+  label { display: block; margin-top: 10px; font-weight: 600; font-size: 13px; }
+  input, textarea { width: 100%; margin-top: 4px; padding: 8px 10px; font: inherit;
+                    border: 1px solid #c4c9d4; border-radius: 6px; }
+  textarea { min-height: 130px; resize: vertical; }
+  button { margin-top: 14px; padding: 10px 18px; font: inherit; font-weight: 600; border: 0;
+           border-radius: 6px; background: #2450c8; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: wait; }
+  dl { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; margin: 0; }
+  dt { color: #5c6370; }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  .muted { color: #5c6370; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Lead Capture Bot</h1>
+    <p class="muted">Messy inquiry in, qualified lead out: scored, saved to a sheet, team alerted.
+      Use made-up details only.</p>
+  </header>
+
+  <form class="card" id="form">
+    <h2>Incoming inquiry</h2>
+    <label>Name<input name="sender_name" required value="Priya Shah"></label>
+    <label>Email<input name="sender_email" type="email" required></label>
+    <label>Subject<input name="subject" value="AI support agent for our store"></label>
+    <label>Message<textarea name="raw_message" required>hey!! priya here from Acme Retail. our inbox is drowning in "where is my order" mails and the january sale is coming. can someone build us an AI agent in like 2 weeks? we can spend around $5k. thx</textarea></label>
+    <label>Demo password (only if one is set)<input id="secret" type="password"></label>
+    <button id="send">Capture lead</button>
+    <p class="muted">Send the same email twice to show duplicate protection.</p>
+  </form>
+
+  <section class="card" aria-live="polite">
+    <h2>Result</h2>
+    <div id="result" class="muted">Nothing sent yet.</div>
+  </section>
+</main>
+<script>
+  const form = document.getElementById("form");
+  const result = document.getElementById("result");
+  const button = document.getElementById("send");
+  form.sender_email.value = `priya+${Date.now().toString(36)}@acme.example`;
+
+  function show(rows) {
+    const list = document.createElement("dl");
+    for (const [label, value] of rows) {
+      const dt = document.createElement("dt");
+      const dd = document.createElement("dd");
+      dt.textContent = label;
+      dd.textContent = value;  // textContent: inquiry text is never treated as HTML
+      list.append(dt, dd);
+    }
+    result.className = "";
+    result.replaceChildren(list);
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    button.disabled = true;
+    result.textContent = "Reading the inquiry... (a sleeping free server can take a minute)";
+    const body = Object.fromEntries(new FormData(form));
+    body.source = "demo_page";
+    const headers = { "Content-Type": "application/json" };
+    const secret = document.getElementById("secret").value;
+    if (secret) headers["X-Webhook-Secret"] = secret;
+    try {
+      const response = await fetch("/webhooks/inbound-lead",
+        { method: "POST", headers, body: JSON.stringify(body) });
+      const data = await response.json();
+      if (!response.ok) {
+        show([["Error", `${response.status}: ${JSON.stringify(data.detail)}`]]);
+      } else if (data.status === "duplicate") {
+        show([["Duplicate", `${data.sender_email} is already in the sheet. Nothing added.`]]);
+      } else {
+        const lead = data.lead;
+        show([
+          ["Name", lead.full_name],
+          ["Company", lead.company_name ?? "not stated"],
+          ["Budget", lead.estimated_budget?.toLocaleString() ?? "not stated"],
+          ["Service", lead.service_needed],
+          ["Urgency", lead.urgency],
+          ["Intent", `${lead.intent_score} / 100`],
+          ["Summary", lead.summary],
+          ["Draft reply", lead.drafted_reply],
+          ["Alert", data.notification],
+        ]);
+      }
+    } catch (error) {
+      show([["Error", "Could not reach the server."]]);
+    } finally {
+      button.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
